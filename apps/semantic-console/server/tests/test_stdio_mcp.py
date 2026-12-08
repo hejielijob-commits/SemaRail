@@ -114,6 +114,7 @@ class StdioMcpTests(unittest.TestCase):
                 "semarail_governed_query",
                 "semarail_get_query_evidence",
                 "semarail_submit_feedback",
+                "semarail_record_correction",
             ],
         )
         forbidden = {
@@ -250,7 +251,7 @@ class StdioMcpTests(unittest.TestCase):
                     return [tool.name for tool in tools.tools], called
 
         tools, called = asyncio.run(exercise())
-        self.assertEqual(len(tools), 8)
+        self.assertIn("semarail_record_correction", tools)
         self.assertFalse(called.isError)
         self.assertEqual(called.meta, {"traceId": "trace-stdio-success"})
         self.assertNotIn("traceId", called.structuredContent)

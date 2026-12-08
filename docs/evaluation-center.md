@@ -64,10 +64,12 @@ python -m pip install 'D:\xiaohe\wrenAI\semarail-trace-v2\dist\evaluation-center
 These files retain the development version and have distinct hashes; they do
 not replace the frozen archive at the root of `dist`.
 
-Install the independent runner with Python 3.11+:
+Install the independent runner with Python 3.11+ and access to its companion
+repository.
 
 ```powershell
-python -m pip install 'D:\xiaohe\wrenAI\semarail-eval-runner[postgres]'
+git clone https://github.com/hejielijob-commits/semarail-eval-runner.git
+python -m pip install "./semarail-eval-runner[postgres]"
 semarail-eval-runner configure --config eval-runner.toml
 ```
 

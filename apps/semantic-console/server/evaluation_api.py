@@ -83,7 +83,27 @@ class EvaluationApi:
                 invalid("request must be an object")
             payload = body or {}
             acquired = None
-            if (method == "POST" and (route == ["runs"] or (len(route) == 3 and route[0] == "runs" and route[2] == "rerun"))) or (method == "PUT" and len(route) == 3 and route[0] == "datasets" and route[2] == "scorer"):
+            scheduling_run = method == "POST" and (route == ["runs"] or (len(route) == 3 and route[0] == "runs" and route[2] == "rerun"))
+            if scheduling_run and "requestId" in payload:
+                if any(key.startswith("_") for key in payload):
+                    invalid("internal evaluation fields are reserved")
+                request_id = identifier(payload["requestId"])
+                digest = hashlib.sha256(json.dumps([route, payload], sort_keys=True, separators=(",", ":")).encode()).hexdigest()
+                run_id = "run_" + hashlib.sha256((auth.subject.id + "\0" + request_id).encode()).hexdigest()[:40]
+                with self.store.transaction() as connection:
+                    try:
+                        existing = self.store.get(connection, scope, "runs", run_id)
+                    except DiagnosticError as error:
+                        if error.status != 404:
+                            raise
+                    else:
+                        if existing.get("requestDigest") != digest:
+                            invalid("request ID already belongs to a different evaluation run", 409)
+                        return 202, self._public_run(self.store.summarize(connection, scope, existing))
+                payload = {**payload, "_runId": run_id, "_requestDigest": digest}
+            elif any(key.startswith("_") for key in payload):
+                invalid("internal evaluation fields are reserved")
+            if scheduling_run or (method == "PUT" and len(route) == 3 and route[0] == "datasets" and route[2] == "scorer"):
                 acquired = self.regression_api.acquire_configuration_guard(auth, project_id)
             try:
                 with self.store.transaction() as connection:
@@ -183,8 +203,8 @@ class EvaluationApi:
         items = lambda kind: s.items(c, scope, kind)
         source_run = None
         if len(r) == 3 and r[0] == "runs" and r[2] == "rerun" and method == "POST":
-            if set(b) - {"caseIds"}:
-                invalid("rerun accepts only case IDs")
+            if set(b) - {"caseIds", "requestId", "_runId", "_requestDigest"}:
+                invalid("rerun fields are invalid")
             source_run = get("runs", identifier(r[1]))
             b = {"suiteId": source_run["suiteId"], "profileId": source_run["profileId"], **b}
             r = ["runs"]
@@ -361,7 +381,7 @@ class EvaluationApi:
             if method == "GET":
                 return 200, {"schemaVersion": 1, "items": [self._public_run(s.summarize(c, scope, run)) for run in items("runs")]}
             if method == "POST":
-                if set(b) - {"suiteId", "profileId", "caseIds"}:
+                if set(b) - {"suiteId", "profileId", "caseIds", "requestId", "_runId", "_requestDigest"}:
                     invalid("run fields are invalid")
                 settings = get("settings", "settings")
                 if not settings.get("enabled") or not settings.get("testDataOnly"):
@@ -409,9 +429,11 @@ class EvaluationApi:
                 environment["workerVersions"] = sorted({w["version"] for w in workers})
                 environment["cliVersions"] = sorted({w["cliVersion"] for w in workers})
                 environment["promptSha256"] = hashlib.sha256(profile["prompt"].encode()).hexdigest()
-                run = {"schemaVersion": 1, "id": uuid.uuid4().hex, "status": "queued", "suiteId": suite["id"], "suiteRevision": suite["revision"], "profileId": profile["id"], "profileRevision": profile["revision"], "suite": suite, "profile": profile, "environment": environment, "createdAt": s.now(), "createdBy": auth.subject.id, "cancelRequested": False, "baseline": False}
+                run = {"schemaVersion": 1, "id": b.get("_runId") or uuid.uuid4().hex, "status": "queued", "suiteId": suite["id"], "suiteRevision": suite["revision"], "profileId": profile["id"], "profileRevision": profile["revision"], "suite": suite, "profile": profile, "environment": environment, "createdAt": s.now(), "createdBy": auth.subject.id, "cancelRequested": False, "baseline": False}
                 if source_run:
                     run["sourceRunId"] = source_run["id"]
+                if "_requestDigest" in b:
+                    run["requestDigest"] = b["_requestDigest"]
                 put("runs", run)
                 for case in suite["cases"]:
                     for round in range(1, profile["rounds"] + 1):
@@ -532,4 +554,4 @@ class EvaluationApi:
     @staticmethod
     def _public_run(run: dict[str, Any]) -> dict[str, Any]:
         # Oracle and reference SQL remain available only to trusted workers and suite admins.
-        return {**{k: v for k, v in run.items() if k not in {"suite", "profile"}}, "agentConfig": run.get("profile"), "cases": [{k: v for k, v in case.items() if k in {"id", "question", "role", "tags", "reviewGuidance", "expectedBehavior"}} for case in run.get("suite", {}).get("cases", [])]}
+        return {**{k: v for k, v in run.items() if k not in {"suite", "profile", "requestDigest"}}, "agentConfig": run.get("profile"), "cases": [{k: v for k, v in case.items() if k in {"id", "question", "role", "tags", "reviewGuidance", "expectedBehavior"}} for case in run.get("suite", {}).get("cases", [])]}

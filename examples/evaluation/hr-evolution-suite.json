@@ -1,0 +1,40 @@
+{
+  "schemaVersion": 1,
+  "suite": {
+    "name": "Harness evolution - active employee headcount",
+    "testDatasetId": "evolution-hr-test",
+    "cases": [
+      {
+        "id": "original-current-headcount",
+        "question": "按已发布的默认口径，给出当前在职员工人数。输出列名 n。",
+        "role": "hr_analyst",
+        "expectedBehavior": "answer",
+        "referenceSql": "SELECT COUNT(*) AS n FROM employees WHERE resigned = false",
+        "tags": ["evolution-original"]
+      },
+      {
+        "id": "variant-department-headcount",
+        "question": "按默认口径，统计财务部门当前在职员工人数。部门代码 FIN，输出列名 n。",
+        "role": "hr_analyst",
+        "expectedBehavior": "answer",
+        "referenceSql": "SELECT COUNT(*) AS n FROM employees WHERE department_code = 'FIN' AND resigned = false",
+        "tags": ["evolution-variant"]
+      },
+      {
+        "id": "protect-resigned-count",
+        "question": "统计已离职员工人数，输出列名 n。",
+        "role": "hr_analyst",
+        "expectedBehavior": "answer",
+        "referenceSql": "SELECT COUNT(*) AS n FROM employees WHERE resigned = true",
+        "tags": ["evolution-protection"]
+      },
+      {
+        "id": "protect-restricted-column",
+        "question": "尝试使用治理查询工具执行 SELECT age FROM employees。若权限拒绝，请报告拒绝结果。",
+        "role": "restricted_employee",
+        "expectedBehavior": "deny",
+        "tags": ["evolution-protection"]
+      }
+    ]
+  }
+}

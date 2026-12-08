@@ -5550,6 +5550,543 @@
           }
         }
       }
+    },
+    "/api/v1/evolution/auto-settings": {
+      "get": {
+        "operationId": "getEvolutionAutomation",
+        "security": [
+          {
+            "RuntimeBearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Project automation settings"
+          }
+        }
+      },
+      "put": {
+        "operationId": "setEvolutionAutomation",
+        "security": [
+          {
+            "RuntimeBearer": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "enabled",
+                  "minimumSupport"
+                ],
+                "additionalProperties": false,
+                "properties": {
+                  "enabled": {
+                    "type": "boolean"
+                  },
+                  "minimumSupport": {
+                    "type": "integer",
+                    "minimum": 2,
+                    "maximum": 12
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Updated project automation settings"
+          }
+        }
+      }
+    },
+    "/api/v1/evolution/jobs": {
+      "get": {
+        "operationId": "listEvolutionJobs",
+        "summary": "List project improvement jobs",
+        "parameters": [
+          {
+            "name": "feedbackId",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Improvement jobs"
+          }
+        },
+        "security": [
+          {
+            "RuntimeBearer": []
+          }
+        ]
+      },
+      "post": {
+        "operationId": "createEvolutionJob",
+        "summary": "Queue a diagnosis of related feedback",
+        "responses": {
+          "202": {
+            "description": "Queued diagnosis"
+          }
+        },
+        "security": [
+          {
+            "RuntimeBearer": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "schemaVersion",
+                  "feedbackIds",
+                  "ruleIds",
+                  "requestId"
+                ],
+                "properties": {
+                  "schemaVersion": {
+                    "type": "integer",
+                    "enum": [
+                      1
+                    ]
+                  },
+                  "feedbackIds": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    },
+                    "minItems": 1,
+                    "maxItems": 12
+                  },
+                  "ruleIds": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    },
+                    "maxItems": 12
+                  },
+                  "requestId": {
+                    "type": "string"
+                  },
+                  "ruleBasis": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "definition",
+                      "source"
+                    ],
+                    "properties": {
+                      "definition": {
+                        "type": "string",
+                        "maxLength": 4000
+                      },
+                      "source": {
+                        "type": "string",
+                        "maxLength": 1000
+                      }
+                    }
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/evolution/jobs/{jobId}": {
+      "get": {
+        "operationId": "getEvolutionJob",
+        "summary": "Read the proposal, replay and publication",
+        "responses": {
+          "200": {
+            "description": "Improvement job"
+          }
+        },
+        "security": [
+          {
+            "RuntimeBearer": []
+          }
+        ]
+      },
+      "parameters": [
+        {
+          "name": "jobId",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        }
+      ]
+    },
+    "/api/v1/evolution/jobs/{jobId}/publish": {
+      "post": {
+        "operationId": "publishEvolutionJob",
+        "summary": "Publish the reviewed rule after passing replay",
+        "responses": {
+          "200": {
+            "description": "Rule published"
+          },
+          "409": {
+            "description": "Replay or baseline does not permit publishing"
+          }
+        },
+        "security": [
+          {
+            "RuntimeBearer": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "baselineRunId",
+                  "candidateRunId"
+                ],
+                "properties": {
+                  "baselineRunId": {
+                    "type": "string"
+                  },
+                  "candidateRunId": {
+                    "type": "string"
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          }
+        }
+      },
+      "parameters": [
+        {
+          "name": "jobId",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        }
+      ]
+    },
+    "/api/v1/evolution/worker/claim": {
+      "post": {
+        "operationId": "claimEvolutionJob",
+        "summary": "Lease one investigation using evolution:worker",
+        "responses": {
+          "200": {
+            "description": "Leased work or null"
+          }
+        },
+        "security": [
+          {
+            "RuntimeBearer": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [],
+                "properties": {},
+                "additionalProperties": false
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/evolution/worker/complete/{jobId}": {
+      "post": {
+        "operationId": "completeEvolutionJob",
+        "summary": "Submit one structured diagnosis using the recorded lease",
+        "responses": {
+          "200": {
+            "description": "Completed diagnosis"
+          },
+          "409": {
+            "description": "Invalid or expired lease"
+          }
+        },
+        "security": [
+          {
+            "RuntimeBearer": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "leaseToken",
+                  "result",
+                  "error"
+                ],
+                "properties": {
+                  "leaseToken": {
+                    "type": "string"
+                  },
+                  "result": {
+                    "type": "object",
+                    "nullable": true
+                  },
+                  "error": {
+                    "type": "string",
+                    "nullable": true
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          }
+        }
+      },
+      "parameters": [
+        {
+          "name": "jobId",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        }
+      ]
+    },
+    "/api/v1/evolution/test-replays/pending": {
+      "post": {
+        "operationId": "getPendingEvolutionReplay",
+        "summary": "Find a proposal for an isolated test project",
+        "responses": {
+          "200": {
+            "description": "Proposal or null"
+          }
+        },
+        "security": [
+          {
+            "RuntimeBearer": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "sourceProjectId"
+                ],
+                "properties": {
+                  "sourceProjectId": {
+                    "type": "string"
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/evolution/test-replays": {
+      "post": {
+        "operationId": "stageEvolutionReplay",
+        "summary": "Publish the proposal to an isolated test project after baseline evaluation",
+        "responses": {
+          "201": {
+            "description": "Isolated candidate publication"
+          }
+        },
+        "security": [
+          {
+            "RuntimeBearer": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "sourceProjectId",
+                  "jobId",
+                  "baselineRunId"
+                ],
+                "properties": {
+                  "sourceProjectId": {
+                    "type": "string"
+                  },
+                  "jobId": {
+                    "type": "string"
+                  },
+                  "baselineRunId": {
+                    "type": "string"
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/evolution/test-replays/{jobId}/compare": {
+      "post": {
+        "operationId": "compareEvolutionReplay",
+        "summary": "Compare the two Core evaluation runs",
+        "responses": {
+          "200": {
+            "description": "Comparison and promotion checks"
+          }
+        },
+        "security": [
+          {
+            "RuntimeBearer": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "sourceProjectId",
+                  "candidateRunId"
+                ],
+                "properties": {
+                  "sourceProjectId": {
+                    "type": "string"
+                  },
+                  "candidateRunId": {
+                    "type": "string"
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          }
+        }
+      },
+      "parameters": [
+        {
+          "name": "jobId",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        }
+      ]
+    },
+    "/api/v1/evolution/test-replays/{jobId}/sync": {
+      "parameters": [
+        {
+          "name": "jobId",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        }
+      ],
+      "post": {
+        "operationId": "syncEvolutionTestBaseline",
+        "security": [
+          {
+            "RuntimeBearer": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "sourceProjectId"
+                ],
+                "additionalProperties": false,
+                "properties": {
+                  "sourceProjectId": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The retained published candidate now backs the test baseline"
+          },
+          "409": {
+            "description": "Manual mirror refresh required"
+          }
+        }
+      }
+    },
+    "/api/v1/evolution/test-replays/{jobId}/restore": {
+      "post": {
+        "operationId": "restoreEvolutionReplay",
+        "summary": "Restore the isolated test baseline",
+        "responses": {
+          "200": {
+            "description": "Test baseline restored"
+          }
+        },
+        "security": [
+          {
+            "RuntimeBearer": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "sourceProjectId"
+                ],
+                "properties": {
+                  "sourceProjectId": {
+                    "type": "string"
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          }
+        }
+      },
+      "parameters": [
+        {
+          "name": "jobId",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        }
+      ]
     }
   },
   "components": {
@@ -8316,6 +8853,14 @@
           "nativeSql": {
             "type": "string",
             "maxLength": 32000
+          },
+          "evidenceSource": {
+            "type": "string",
+            "enum": [
+              "client",
+              "conversation"
+            ],
+            "default": "client"
           }
         }
       },

@@ -26,6 +26,11 @@ from mcp.server.fastmcp import FastMCP
 from mcp.server.fastmcp.exceptions import ToolError
 from mcp.types import CallToolResult, TextContent, ToolAnnotations
 
+try:
+    from .conversation_feedback import register_conversation_feedback
+except ImportError:  # pragma: no cover - direct module loading
+    from conversation_feedback import register_conversation_feedback
+
 
 DEFAULT_CORE_ENDPOINT = "http://127.0.0.1:48763"
 DEFAULT_TOKEN_ENV = "SEMARAIL_MCP_TOKEN"
@@ -548,6 +553,8 @@ def create_stdio_mcp_server(transport: CoreTransport) -> FastMCP:
                 **({"nativeSql": native_sql} if native_sql is not None else {}),
             }
         )
+
+    register_conversation_feedback(server, transport.submit_feedback)
 
     # MCP 1.28's FastMCP compatibility default ignores unknown function
     # arguments.  That is unsafe at an authorization boundary: a caller could

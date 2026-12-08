@@ -24,11 +24,13 @@ from starlette.responses import JSONResponse, StreamingResponse
 try:
     from .access_control import AccessControlError, AccessControlStore, BOOTSTRAP_SUBJECT_ID
     from .artifact_store import ArtifactDownload, ArtifactError
+    from .conversation_feedback import register_conversation_feedback
     from .project import ProjectStore
     from .runtime_rpc import RuntimeRpcGateway
 except ImportError:  # pragma: no cover - direct module loading
     from access_control import AccessControlError, AccessControlStore, BOOTSTRAP_SUBJECT_ID  # type: ignore[no-redef]
     from artifact_store import ArtifactDownload, ArtifactError  # type: ignore[no-redef]
+    from conversation_feedback import register_conversation_feedback  # type: ignore[no-redef]
     from project import ProjectStore  # type: ignore[no-redef]
     from runtime_rpc import RuntimeRpcGateway  # type: ignore[no-redef]
 
@@ -439,6 +441,8 @@ def create_remote_mcp_server(
                 **({"nativeSql": native_sql} if native_sql is not None else {}),
             }
         )
+
+    register_conversation_feedback(server, bridge.submit_feedback)
 
     # MCP 1.28's compatibility mode otherwise ignores unknown arguments.
     # Reject them so a caller cannot believe it supplied a Subject, policy,

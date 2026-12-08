@@ -125,6 +125,13 @@ during a run are reported as inconclusive. Core reauthenticates the current
 caller and checks current access policy on every RPC, including cancellation;
 the regression runner does not freeze or simulate policy.
 
+Conversational corrections use the write-declared `semarail_record_correction`
+MCP tool. It binds the correction to the caller's original query or trace.
+Administrators can filter the feedback list by `evidenceSource=conversation`
+and submit selected feedback to the project-scoped improvement worker. The
+repository guide at `docs/harness-evolution.md` describes replay roles and
+publication gates.
+
 ### Query artifacts
 
 `query.run` is the only public operation that can produce an artifact. Core

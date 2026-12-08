@@ -202,6 +202,7 @@ class SemanticConsoleService:
                 "semarail_governed_query",
                 "semarail_get_query_evidence",
                 "semarail_submit_feedback",
+                "semarail_record_correction",
             ],
             "clientConfig": client_config,
             "trustedLocalOperator": {

@@ -41,6 +41,8 @@ import type {
   IssuedApiKey,
   DiagnosticFeedback,
   FeedbackCategory,
+  FeedbackEvidenceSource,
+  EvolutionJob,
   FeedbackStatus,
   FeedbackResolution,
   BusinessEvidenceV1,
@@ -373,6 +375,7 @@ export class ApiClient {
     category?: FeedbackCategory | "";
     status?: FeedbackStatus | "";
     source?: string;
+    evidenceSource?: FeedbackEvidenceSource | "";
     datasourceId?: string;
     reasonCode?: string;
     createdAfter?: string;
@@ -384,6 +387,32 @@ export class ApiClient {
     }
     const suffix = query.size ? `?${query.toString()}` : "";
     return this.request(`/api/v1/diagnostics/feedback${suffix}`);
+  }
+
+  getEvolutionAutomation(): Promise<{ enabled: boolean; minimumSupport: number }> {
+    return this.request("/api/v1/evolution/auto-settings");
+  }
+
+  saveEvolutionAutomation(enabled: boolean, minimumSupport: number): Promise<{ enabled: boolean; minimumSupport: number }> {
+    return this.request("/api/v1/evolution/auto-settings", { method: "PUT", body: JSON.stringify({ enabled, minimumSupport }) });
+  }
+
+  listEvolutionJobs(feedbackId: string): Promise<{ items: EvolutionJob[] }> {
+    return this.request(`/api/v1/evolution/jobs?feedbackId=${encodeURIComponent(feedbackId)}`);
+  }
+
+  createEvolutionJob(feedbackIds: string[], ruleIds: string[], requestId: string, ruleBasis?: { definition: string; source: string }): Promise<EvolutionJob> {
+    return this.request("/api/v1/evolution/jobs", {
+      method: "POST",
+      body: JSON.stringify({ schemaVersion: 1, feedbackIds, ruleIds, requestId, ruleBasis }),
+    });
+  }
+
+  publishEvolutionJob(id: string, baselineRunId: string, candidateRunId: string): Promise<EvolutionJob> {
+    return this.request("/api/v1/evolution/jobs/" + encodeURIComponent(id) + "/publish", {
+      method: "POST",
+      body: JSON.stringify({ baselineRunId, candidateRunId }),
+    });
   }
 
   getDiagnosticFeedback(id: string): Promise<DiagnosticFeedback> {

@@ -213,6 +213,7 @@ class RemoteMcpTests(unittest.TestCase):
                                     "semarail_cancel_query",
                                     "semarail_get_query_evidence",
                                     "semarail_submit_feedback",
+                                    "semarail_record_correction",
                                 ],
                             )
                             forbidden = {

@@ -149,6 +149,7 @@ class DiagnosticsApi:
                     category=self._optional(query.get("category")),
                     status=self._optional(query.get("status")),
                     source=self._optional(query.get("source")),
+                    evidence_source=self._optional(query.get("evidenceSource")),
                     datasource_id=self._optional(query.get("datasourceId")),
                     reason_code=self._optional(query.get("reasonCode")),
                     created_after=self._optional(query.get("createdAfter")),
@@ -206,7 +207,7 @@ class DiagnosticsApi:
             body,
             {
                 "reference", "idempotencyKey", "category", "description",
-                "expectedBehavior", "question", "semanticSql", "nativeSql",
+                "expectedBehavior", "question", "semanticSql", "nativeSql", "evidenceSource",
             },
         )
         return self.store.submit_feedback(
@@ -220,6 +221,7 @@ class DiagnosticsApi:
             question=payload.get("question"),
             semantic_sql=payload.get("semanticSql"),
             native_sql=payload.get("nativeSql"),
+            evidence_source=payload.get("evidenceSource", "client"),
         )
 
     def _require_trace_write(self, auth: AuthContext) -> None:
