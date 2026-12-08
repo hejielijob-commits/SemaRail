@@ -28,6 +28,8 @@ try:  # Package import when started with ``python -m server``.
     from .diagnostics_api import DiagnosticsApi
     from .regression_api import RegressionApi
     from .evaluation_api import EvaluationApi
+    from .evolution import EvolutionApi
+    from .evolution_test_api import EvolutionTestApi
     from .service import SemanticConsoleService
     from .project import ProjectStore
     from .runtime_rpc import RuntimeRpcGateway
@@ -41,6 +43,8 @@ except ImportError:  # Direct ``python app.py`` / test loading by file path.
     from diagnostics_api import DiagnosticsApi  # type: ignore[no-redef]
     from regression_api import RegressionApi  # type: ignore[no-redef]
     from evaluation_api import EvaluationApi
+    from evolution import EvolutionApi
+    from evolution_test_api import EvolutionTestApi
     from service import SemanticConsoleService  # type: ignore[no-redef]
     from project import ProjectStore  # type: ignore[no-redef]
     from runtime_rpc import RuntimeRpcGateway  # type: ignore[no-redef]
@@ -116,6 +120,8 @@ class SemanticConsoleApplication:
         )
         self.regression_api = RegressionApi(self.runtime_rpc)
         self.evaluation_api = EvaluationApi(self.runtime_rpc, self.regression_api)
+        self.evolution_api = EvolutionApi(self.runtime_rpc, self.evaluation_api.store, self.regression_api)
+        self.evolution_test_api = EvolutionTestApi(self.runtime_rpc, self.evaluation_api, self.regression_api)
         self.regression_api.evaluation_guard = self.evaluation_api.ensure_idle
         self.business_trust_api = BusinessTrustApi(self.runtime_rpc, self.regression_api.store)
 
@@ -170,6 +176,12 @@ class SemanticConsoleApplication:
         access_response = self.access_api.dispatch(method.upper(), parsed.path, body, authorization, query)
         if access_response is not None:
             return access_response
+        test_replay_response = self.evolution_test_api.dispatch(method.upper(), parsed.path, body, authorization)
+        if test_replay_response is not None:
+            return test_replay_response
+        evolution_response = self.evolution_api.dispatch(method.upper(), parsed.path, query, body, authorization)
+        if evolution_response is not None:
+            return evolution_response
         evaluation_response = self.evaluation_api.dispatch(method.upper(), parsed.path, query, body, authorization)
         if evaluation_response is not None:
             return evaluation_response

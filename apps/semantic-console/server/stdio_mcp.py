@@ -26,6 +26,11 @@ from mcp.server.fastmcp import FastMCP
 from mcp.server.fastmcp.exceptions import ToolError
 from mcp.types import CallToolResult, TextContent, ToolAnnotations
 
+try:
+    from .conversation_feedback import register_conversation_feedback
+except ImportError:  # pragma: no cover - direct module loading
+    from conversation_feedback import register_conversation_feedback
+
 
 DEFAULT_CORE_ENDPOINT = "http://127.0.0.1:48763"
 DEFAULT_TOKEN_ENV = "SEMARAIL_MCP_TOKEN"
@@ -566,6 +571,8 @@ def create_stdio_mcp_server(transport: CoreTransport) -> FastMCP:
                 return _mcp_failure(exc)
 
         tool.fn = with_core_error_meta
+
+    register_conversation_feedback(server, transport.submit_feedback)
 
     return server
 

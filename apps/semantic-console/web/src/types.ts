@@ -64,6 +64,41 @@ export type FeedbackCategory =
 
 export type FeedbackStatus = "pending" | "classified" | "located" | "fixed" | "verified" | "closed_no_fix";
 
+export type FeedbackEvidenceSource = "server" | "client" | "conversation";
+
+export interface EvolutionJob {
+  schemaVersion: 1;
+  id: string;
+  status: "queued" | "running" | "diagnosed" | "failed";
+  replay?: {
+    status: "candidate_published" | "passed" | "blocked";
+    testProjectId: string;
+    baselineRunId: string;
+    comparison?: {
+      status: "passed" | "blocked";
+      baselineRunId: string;
+      candidateRunId: string;
+      reasons: string[];
+      items: Array<{ caseId: string; round: number; group: "original" | "variant" | "protection"; baselineStatus: string | null; candidateStatus: string | null }>;
+    };
+  };
+  promotion?: { versionId: string; previousVersionId: string; semanticRevision: string; assetPath: string };
+  feedbackIds: string[];
+  baseRevision: string;
+  baseVersionId: string;
+  createdAt: string;
+  error?: string;
+  ruleBasis?: { definition: string; source: string };
+  proposal?: {
+    rootCause: "rule_missing" | "rule_not_retrieved" | "rule_not_applied" | "one_off_requirement" | "other" | "insufficient_evidence";
+    summary: string;
+    evidenceIds: string[];
+    missingEvidence: string[];
+    rule: { ruleId: string | null; title: string; rationale: string; diff: string } | null;
+    suggestedCases: Array<{ group: "original" | "variant" | "protection"; question: string; expectedBehavior: string }>;
+  };
+}
+
 export interface DiagnosticFeedback {
   id: string;
   diagnosticId: string;
@@ -85,7 +120,7 @@ export interface DiagnosticFeedback {
   status: FeedbackStatus;
   duplicateOf?: string | null;
   evidence: {
-    source: "server" | "client";
+    source: FeedbackEvidenceSource;
     question?: string | null;
     semanticSql?: string | null;
     nativeSql?: string | null;

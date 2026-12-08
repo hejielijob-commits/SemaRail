@@ -16,6 +16,9 @@ For test-project Agent suites, deterministic scores, manual review and historica
 baselines, see [Evaluation center v1](docs/evaluation-center.md), including its
 current acceptance ledger and independent Codex runner setup.
 
+For conversational corrections, AI diagnosis, and reviewed rule updates, see
+[Feedback-driven harness improvement](docs/harness-evolution.md).
+
 SemaRail is agent-neutral. Any MCP-capable client can use its semantic tools through the authenticated HTTP endpoint or stdio bridge.
 
 > **Status:** Alpha. APIs, configuration, and storage formats may change before the first stable release. The Core tarball can be built from source; npm and PyPI packages are not published yet.
@@ -139,6 +142,23 @@ The following pages show the isolated synthetic HR acceptance environment.
 See the [Trace v2 acceptance record](docs/trace-v2-acceptance.md) for delivery
 recovery, desktop correlation, privacy and regression verification.
 
+### Feedback-driven harness improvement
+
+When a user explicitly corrects an answer, an MCP client can call
+`semarail_record_correction` with the original query or trace reference. A
+Console administrator selects the feedback under **Issues & feedback → AI
+improvement** and may supply a confirmed business definition and its source.
+The worker diagnoses the failure and can propose a versioned business rule
+when the evidence identifies missing guidance.
+
+An isolated test project replays the original failure, related variants, and
+protection cases using the same data, roles, model, and scoring settings.
+Administrators can publish a passing proposal against the same source revision.
+The job records the feedback, evaluation runs, and prior version for rollback.
+
+See the [worker and replay setup](docs/harness-evolution.md) and the
+[example HR replay suite](examples/evaluation/hr-evolution-suite.json).
+
 ## Project roadmap
 
 This roadmap highlights major project milestones. For file-level release notes,
@@ -260,7 +280,7 @@ Open [http://127.0.0.1:48763](http://127.0.0.1:48763). The server binds to loopb
 ## Use SemaRail with MCP agents
 
 The default multi-user integration is SemaRail's authenticated Streamable HTTP
-MCP endpoint. It exposes the same seven stable tools to any MCP-capable Agent:
+MCP endpoint. It exposes these tools to MCP-capable agents.
 
 - `semarail_validate_project`
 - `semarail_list_models`
@@ -269,6 +289,7 @@ MCP endpoint. It exposes the same seven stable tools to any MCP-capable Agent:
 - `semarail_prepare_query`
 - `semarail_governed_query`
 - `semarail_submit_feedback`
+- `semarail_record_correction`
 
 ![SemaRail MCP integration](docs/images/mcp-integration.png)
 

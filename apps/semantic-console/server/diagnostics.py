@@ -51,6 +51,8 @@ _CATEGORIES = frozenset(
         "other",
     }
 )
+_SUBMISSION_SOURCES = frozenset({"client", "conversation"})
+_FEEDBACK_SOURCES = _SUBMISSION_SOURCES | {"server"}
 _STATUSES = frozenset({"pending", "classified", "located", "fixed", "verified", "closed_no_fix"})
 _RETRIEVAL_ANOMALIES = frozenset(
     {"ZERO_RECALL", "FULL_FALLBACK", "INDEX_NOT_READY", "PERMISSION_OVER_FILTERED"}
@@ -345,6 +347,29 @@ def _safe_core_metadata(row: Mapping[str, Any]) -> dict[str, Any]:
         ):
             result[field] = value
     return result
+
+
+def _feedback_retry(
+    connection: Any, auth: AuthContext, project_id: str, idempotency_key: str
+) -> dict[str, Any] | None:
+    existing = connection.execute(
+        "SELECT id,diagnostic_id,status,organization_id,project_id FROM query_feedback WHERE subject_id=? AND idempotency_key=?",
+        (auth.subject.id, idempotency_key),
+    ).fetchone()
+    if existing is None:
+        return None
+    if existing["organization_id"] != auth.subject.organization_id or existing["project_id"] != project_id:
+        raise DiagnosticError(
+            "IDEMPOTENCY_KEY_CONFLICT",
+            "the idempotency key is already bound to another request scope",
+            status=409,
+        )
+    return {
+        "feedbackId": existing["id"],
+        "diagnosticId": existing["diagnostic_id"],
+        "status": existing["status"],
+        "duplicate": True,
+    }
 
 
 class DiagnosticStore:
@@ -824,35 +849,21 @@ class DiagnosticStore:
         question: str | None = None,
         semantic_sql: str | None = None,
         native_sql: str | None = None,
+        evidence_source: str = "client",
     ) -> dict[str, Any]:
-        if category not in _CATEGORIES:
+        if not isinstance(category, str) or category not in _CATEGORIES:
             raise DiagnosticError("INVALID_FEEDBACK", "feedback category is invalid")
+        if not isinstance(evidence_source, str) or evidence_source not in _SUBMISSION_SOURCES:
+            raise DiagnosticError("INVALID_FEEDBACK", "feedback evidence source is invalid")
         reference = _safe_text(reference, required=True, limit=128) or ""
         idempotency_key = _safe_text(idempotency_key, required=True, limit=128) or ""
         now = _timestamp(self.clock())
         connect = getattr(self.access_control, "_connect")
         try:
             with connect() as connection:
-                existing = connection.execute(
-                    "SELECT id,diagnostic_id,status,organization_id,project_id FROM query_feedback WHERE subject_id=? AND idempotency_key=?",
-                    (auth.subject.id, idempotency_key),
-                ).fetchone()
+                existing = _feedback_retry(connection, auth, project_id, idempotency_key)
                 if existing is not None:
-                    if (
-                        existing["organization_id"] != auth.subject.organization_id
-                        or existing["project_id"] != project_id
-                    ):
-                        raise DiagnosticError(
-                            "IDEMPOTENCY_KEY_CONFLICT",
-                            "the idempotency key is already bound to another request scope",
-                            status=409,
-                        )
-                    return {
-                        "feedbackId": existing["id"],
-                        "diagnosticId": existing["diagnostic_id"],
-                        "status": existing["status"],
-                        "duplicate": True,
-                    }
+                    return existing
                 diagnostic = connection.execute(
                     "SELECT id FROM query_diagnostics WHERE organization_id=? AND project_id=? AND subject_id=? AND (trace_id=? OR query_id=?) ORDER BY created_at DESC LIMIT 1",
                     (auth.subject.organization_id, project_id, auth.subject.id, reference, reference),
@@ -864,8 +875,8 @@ class DiagnosticStore:
                         status=404,
                     )
                 feedback_id = f"fb_{uuid.uuid4().hex}"
-                connection.execute(
-                    "INSERT INTO query_feedback(id,diagnostic_id,organization_id,project_id,subject_id,credential_id,idempotency_key,category,description,expected_behavior,question,semantic_sql,native_sql,evidence_source,status,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+                inserted = connection.execute(
+                    "INSERT INTO query_feedback(id,diagnostic_id,organization_id,project_id,subject_id,credential_id,idempotency_key,category,description,expected_behavior,question,semantic_sql,native_sql,evidence_source,status,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(subject_id,idempotency_key) DO NOTHING",
                     (
                         feedback_id,
                         diagnostic["id"],
@@ -880,12 +891,17 @@ class DiagnosticStore:
                         _safe_text(question),
                         _safe_text(semantic_sql),
                         _safe_text(native_sql),
-                        "client",
+                        evidence_source,
                         "pending",
                         now,
                         now,
                     ),
                 )
+                if inserted.rowcount == 0:
+                    existing = _feedback_retry(connection, auth, project_id, idempotency_key)
+                    if existing is not None:
+                        return existing
+                    raise DiagnosticError("DIAGNOSTIC_STORE_UNAVAILABLE", "feedback could not be saved", status=503)
             return {
                 "feedbackId": feedback_id,
                 "diagnosticId": diagnostic["id"],
@@ -1562,6 +1578,7 @@ class DiagnosticStore:
         category: str | None = None,
         status: str | None = None,
         source: str | None = None,
+        evidence_source: str | None = None,
         datasource_id: str | None = None,
         reason_code: str | None = None,
         created_after: str | None = None,
@@ -1585,6 +1602,7 @@ class DiagnosticStore:
         for column, value, allowed, field_limit in (
             ("f.category", category, _CATEGORIES, 64),
             ("f.status", status, _STATUSES, 64),
+            ("f.evidence_source", evidence_source, _FEEDBACK_SOURCES, 64),
         ):
             if value is not None:
                 if value not in allowed:

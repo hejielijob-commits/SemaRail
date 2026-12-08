@@ -469,7 +469,7 @@ class RuntimeRpcGateway:
             }
         allowed = {
             "reference", "idempotencyKey", "category", "description",
-            "expectedBehavior", "question", "semanticSql", "nativeSql",
+            "expectedBehavior", "question", "semanticSql", "nativeSql", "evidenceSource",
         }
         try:
             auth = self.access_control.authenticate(authorization)
@@ -486,6 +486,7 @@ class RuntimeRpcGateway:
                 question=body.get("question"),
                 semantic_sql=body.get("semanticSql"),
                 native_sql=body.get("nativeSql"),
+                evidence_source=body.get("evidenceSource", "client"),
             )
             return 201, result
         except (AccessControlError, DiagnosticError) as exc:

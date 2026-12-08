@@ -24,11 +24,13 @@ from starlette.responses import JSONResponse, StreamingResponse
 try:
     from .access_control import AccessControlError, AccessControlStore, BOOTSTRAP_SUBJECT_ID
     from .artifact_store import ArtifactDownload, ArtifactError
+    from .conversation_feedback import register_conversation_feedback
     from .project import ProjectStore
     from .runtime_rpc import RuntimeRpcGateway
 except ImportError:  # pragma: no cover - direct module loading
     from access_control import AccessControlError, AccessControlStore, BOOTSTRAP_SUBJECT_ID  # type: ignore[no-redef]
     from artifact_store import ArtifactDownload, ArtifactError  # type: ignore[no-redef]
+    from conversation_feedback import register_conversation_feedback  # type: ignore[no-redef]
     from project import ProjectStore  # type: ignore[no-redef]
     from runtime_rpc import RuntimeRpcGateway  # type: ignore[no-redef]
 
@@ -456,6 +458,8 @@ def create_remote_mcp_server(
                 return _mcp_failure(exc)
 
         tool.fn = with_core_error_meta
+
+    register_conversation_feedback(server, bridge.submit_feedback)
 
     return server
 
