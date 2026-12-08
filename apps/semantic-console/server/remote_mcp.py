@@ -442,6 +442,8 @@ def create_remote_mcp_server(
             }
         )
 
+    register_conversation_feedback(server, bridge.submit_feedback)
+
     # MCP 1.28's compatibility mode otherwise ignores unknown arguments.
     # Reject them so a caller cannot believe it supplied a Subject, policy,
     # datasource, project path, or credential override that Core did not use.
@@ -458,8 +460,6 @@ def create_remote_mcp_server(
                 return _mcp_failure(exc)
 
         tool.fn = with_core_error_meta
-
-    register_conversation_feedback(server, bridge.submit_feedback)
 
     return server
 

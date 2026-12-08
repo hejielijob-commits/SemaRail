@@ -554,6 +554,8 @@ def create_stdio_mcp_server(transport: CoreTransport) -> FastMCP:
             }
         )
 
+    register_conversation_feedback(server, transport.submit_feedback)
+
     # MCP 1.28's FastMCP compatibility default ignores unknown function
     # arguments.  That is unsafe at an authorization boundary: a caller could
     # believe it selected a subject, policy, or DSN even though Core ignored
@@ -571,8 +573,6 @@ def create_stdio_mcp_server(transport: CoreTransport) -> FastMCP:
                 return _mcp_failure(exc)
 
         tool.fn = with_core_error_meta
-
-    register_conversation_feedback(server, transport.submit_feedback)
 
     return server
 
